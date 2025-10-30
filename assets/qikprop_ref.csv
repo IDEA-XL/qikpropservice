@@ -1,0 +1,45 @@
+Property or Descriptor,Description,Range or Recommended Values
+#stars,"Count of descriptors or properties falling outside the 95% range for known drugs. A higher count indicates reduced drug-likeness.",0 - 5
+#amine,Total non-conjugated amine groups present in the molecule.,0 - 1
+#amidine,Number of amidine or guanidine functional groups in the structure.,0
+#acid,Quantity of carboxylic acid groups in the molecule.,0 - 1
+#amide,Count of non-conjugated amide groups.,0 - 1
+#rotor,Number of rotatable bonds that are neither trivial nor sterically hindered.,0 - 15
+#rtvFG,Total reactive functional groups present in the molecule potentially affecting stability or toxicity.,0 - 2
+mol_MW,Molecular weight of the compound.,130.0 - 725.0
+Dipole,Calculated dipole moment of the molecule in Debye units.,1.0 - 12.5
+SASA,Solvent-accessible surface area (SASA) in square angstroms which is measured with a probe of 1.4 Å radius.,300.0 - 1000.0
+FOSA,Hydrophobic part of the SASA representing saturated carbon and attached hydrogen atoms.,0.0 - 750.0
+FISA,Hydrophilic fraction of the SASA encompassing polar atoms like nitrogen and oxygen.,7.0 - 330.0
+PISA,SASA component attributable to π-systems.,0.0 - 450.0
+WPSA,Weakly polar component of the SASA including atoms like halogens | phosphorus | sulfur.,0.0 - 175.0
+Volume,Total solvent-accessible volume in cubic angstroms determined with a 1.4 Å radius probe.,500.0 - 2000.0
+donorHB,Estimated number of hydrogen bonds donated to water in solution.,0.0 - 6.0
+accptHB,Estimated number of hydrogen bonds accepted from water.,2.0 - 20.0
+Dip2/V,Dipole moment squared divided by molecular volume which is a key factor in solvation energy.,0.0 - 0.13
+ACxDN0.5/SA,Cohesive interaction index in solids based on molecular properties.,0.0 - 0.05
+glob,Descriptor measuring how close the shape of a molecule is to a sphere.,0.75 - 0.95
+QPpolrz,Predicted molecular polarizability in cubic angstroms.,13.0 - 70.0
+QPlogPC16,Predicted partition coefficient between hexadecane and gas phases.,4.0 - 18.0
+QPlogPoct,Predicted partition coefficient between octanol and gas phases.,8.0 - 35.0
+QPlogPw,Predicted partition coefficient between water and gas phases.,4.0 - 45.0
+QPlogPo/w,Predicted partition coefficient between octanol and water phases.,-2.0 - 6.5
+QPlogS,Predicted solubility of the molecule in water (log S in mol/L).,-6.5 - 0.5
+CIQPlogS,Conformation-independent prediction of water solubility (log S).,-6.5 - 0.5
+QPPCaco,Predicted permeability through Caco-2 cells in nm/s.,"<25 poor, >500 great"
+QPlogBB,Predicted partition coefficient for brain/blood.,-3.0 - 1.2
+QPPMDCK,Predicted permeability through MDCK cells in nm/s.,"<25 poor, >500 great"
+QPlogKp,Predicted skin permeability (log Kp).,-8.0 - -1.0
+IP(eV),Ionization potential calculated using PM3.,7.9 - 10.5
+EA(eV),Electron affinity calculated using PM3.,-0.9 - 1.7
+#metab,Predicted number of possible metabolic reactions.,1 - 8
+QPlogKhsa,Predicted binding affinity to human serum albumin.,-1.5 - 1.5
+HumanOralAbsorption,Qualitative assessment of oral absorption: 1 (low) 2 (medium) or 3 (high).,
+PercentHumanOralAbsorption,Quantitative prediction of oral absorption percentage.,">80% high, <25% poor"
+SAFluorine,Solvent-accessible fluorine surface area.,0.0 - 100.0
+SAamideO,Solvent-accessible surface area of amide oxygen atoms.,0.0 - 35.0
+PSA,Polar surface area calculated for nitrogen | oxygen | carbonyl groups.,7.0 - 200.0
+#NandO,Total count of nitrogen and oxygen atoms.,2 - 15
+RuleOfFive,Number of Lipinski's Rule of Five violations.,Max 4
+RuleOfThree,Number of Jorgensen's Rule of Three violations.,Max 3
+#ringatoms,Count of atoms within molecular rings,

@@ -530,12 +530,24 @@ QIKPROP_KEY_ALIASES = {
 }
 
 
-def evaluate_against_qikprop_criteria(values: Dict[str, Union[str, float, int]]):
+def evaluate_against_qikprop_criteria(values: Dict[str, Union[str, float, int]], *,
+                                      mode: str = "quick"):
     """Compare parsed QikProp outputs against Table 4 criteria.
 
     Returns a tuple: (passed: bool, violations: List[str]). Unknown/missing
     properties are ignored (do not cause failure).
+
+    Parameters
+    ----------
+    values
+        Mapping of property name -> value as parsed from QP.CSV.
+    mode
+        ``"quick"`` (default) checks only Lipinski Rule of Five violations and
+        fails if the reported count is > 0. ``"strict"`` applies the full Table 4
+        bounds captured in :data:`QIKPROP_CRITERIA`.
     """
+    normalized_quick_key = _normalize_key("RuleOfFive")
+    normalized_quick_alias = _normalize_key("RuleOf5")
     violations: List[str] = []
     normalized_map = {}
     for k, v in values.items():
@@ -546,6 +558,19 @@ def evaluate_against_qikprop_criteria(values: Dict[str, Union[str, float, int]])
     for alias, canonical in QIKPROP_KEY_ALIASES.items():
         if alias in normalized_map and canonical not in normalized_map:
             normalized_map[canonical] = normalized_map[alias]
+
+    if mode == "quick":
+        for key in (normalized_quick_key, normalized_quick_alias):
+            if key in normalized_map:
+                orig_key, raw_val = normalized_map[key]
+                if isinstance(raw_val, (int, float)) and raw_val > 0:
+                    violations.append(f"{orig_key}={raw_val} (>0) violates quick RuleOfFive screen")
+                return len(violations) == 0, violations
+        violations.append("RuleOfFive value missing for quick mode")
+        return len(violations) == 0, violations
+
+    if mode != "strict":
+        raise ValueError("mode must be 'quick' or 'strict'")
 
     for key_norm, rule in QIKPROP_CRITERIA.items():
         rule_type, a, b = rule
@@ -579,7 +604,8 @@ def qikprop_reasonable(input_molecule: Union[str, Path], *,
                        fast: bool = False,
                        similar: int = 20,
                        server_uri: str = "https://qikprop.molssi.org/api/v1",
-                       non_exist_ok: bool = False) -> bool:
+                       non_exist_ok: bool = False,
+                       mode: str = "quick") -> bool:
     """Run QikProp for a single molecule and return True if all criteria pass.
 
     input_molecule can be a path to an existing molecular file (e.g. .mol/.sdf).
@@ -627,7 +653,7 @@ def qikprop_reasonable(input_molecule: Union[str, Path], *,
                 ok, _, parsed = qps.get_result_parsed(task_id=task_id)
                 if not ok:
                     raise RuntimeError("Result fetch failed")
-                passed, _violations = evaluate_against_qikprop_criteria(parsed)
+                passed, _violations = evaluate_against_qikprop_criteria(parsed, mode=mode)
                 return passed
             elif check_code == StatusCodes.error:
                 # Fetch and drop, but report failure

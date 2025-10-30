@@ -1,0 +1,95 @@
+
+
+       QikProp V4.0.001w - Properties Predictions for
+               api_file                                
+
+ Primary Metabolites & Reactive FGs:
+ > Metabolism likely: epoxidation of alkene, allene or alkyne
+
+ Principal Descriptors:                             (Range 95% of Drugs)
+     Solute        Molecular Weight      =   172.097  ( 130.0 / 725.0) 
+     Solute        Dipole Moment (D)     =     5.833  (   1.0 /  12.5) 
+     Solute        Total        SASA     =   312.912  ( 300.0 /1000.0) 
+     Solute        Hydrophobic  SASA     =    45.620  (   0.0 / 750.0) 
+     Solute        Hydrophilic  SASA     =   175.117  (   7.0 / 330.0) 
+     Solute        Carbon Pi    SASA     =    92.175  (   0.0 / 450.0) 
+     Solute        Weakly Polar SASA     =     0.000  (   0.0 / 175.0) 
+     Solute        Molecular Volume (A^3)=   452.295  ( 500.0 /2000.0)*
+     Solute        vdW Polar SASA (PSA)  =    67.485  (   7.0 / 200.0) 
+     Solute        No. of Rotatable Bonds=     2.000  (   0.0 /  15.0) 
+     Solute as Donor -    Hydrogen Bonds =     0.000  (   0.0 /   6.0) 
+     Solute as Acceptor - Hydrogen Bonds =     8.500  (   2.0 /  20.0) 
+     Solute Globularity   (Sphere = 1)   =     0.911  (  0.75 /  0.95) 
+     Solute Ionization Potential (eV)    =    10.276  (   7.9 /  10.5) 
+     Solute Electron Affinity    (eV)    =     4.393  (  -0.9 /   1.7)*
+ Predictions for Properties:
+   QP Polarizability (Angstroms^3)       =    11.543  (  13.0 /  70.0)*
+   QP log P  for     hexadecane/gas      =     4.102  (   4.0 /  18.0) 
+   QP log P  for     octanol/gas         =     9.023  (   8.0 /  35.0) 
+   QP log P  for     water/gas           =    10.221  (   4.0 /  45.0) 
+   QP log P  for     octanol/water       =    -2.191  (  -2.0 /   6.5)*
+   QP log P  o/w     by  79% similarity  =    -2.191  (  -2.0 /   6.5) 
+   QP log S  for   aqueous solubility    =     2.000  (  -6.5 /   0.5)*
+   QP log S          by  79% similarity  =     2.000  (  -6.5 /   0.5) 
+   QP log S - conformation independent   =     0.855  (  -6.5 /   0.5) 
+   QP log K hsa Serum Protein Binding    =    -1.962  (  -1.5 /   1.5) 
+   QP log BB for     brain/blood         =    -0.965  (  -3.0 /   1.2) 
+   No. of Primary Metabolites            =         1  (   1.0 /   8.0) 
+   Predicted CNS Activity (-- to ++)     =       - 
+   HERG K+ Channel Blockage: log IC50    =    -3.417  (concern below -5)
+   Apparent Caco-2 Permeability (nm/sec) =       216  (<25 poor, >500 great)
+   Apparent MDCK   Permeability (nm/sec) =        94  (<25 poor, >500 great)
+   QP log Kp for skin permeability       =    -4.230  (Kp in cm/hr)
+   Jm, max transdermal transport rate    =  1012.940  (micrograms/cm^2-hr)
+   Lipinski Rule of 5 Violations         =         0  (maximum is 4)
+   % Human Oral Absorption in GI (+-20%) =        56  (<25% is poor)
+   Qual. Model for Human Oral Absorption =    Medium  (>80% is high)
+
+       A * indicates a violation of the 95% range. # stars =  5
+
+      20 of   1712 molecules most similar to the input one are:
+          Name                           Similarity(%)
+Acetazolamide                                 83.29
+Methazolamide                                 80.96
+Temozolomide                                  79.59
+Oxonic                                        79.04
+Sulfacetamide                                 78.97
+Isosorbide                                    77.84
+Isosorbide                                    77.68
+N-Hydroxymethylnicotinamide                   77.60
+Piperidione                                   77.57
+Methyprylon                                   77.25
+Tinidazole                                    76.97
+Nicorandil                                    76.59
+Etofylline                                    76.56
+Zonisamide                                    76.50
+Cyclophosphamide                              76.23
+Aceglatone                                    76.06
+Clofenamide                                   75.74
+Paramethadione                                75.65
+Ethadione                                     75.48
+Iproniazid                                    75.42
+
+    QP Breakdown (< for descriptor over training max)
+                log Po/w                    -log S
+ H-bond Donor         0.000    H-bond Donor         0.000 
+ H-bond Acceptor     -4.623    H-bond Acceptor     -4.451 
+ Volume               2.597    SASA                 5.930 
+ PISA                 0.183    Ac x Dn^.5/SASA      0.000 
+ Rotor Bonds          0.224    Rotor Bonds         -0.326 
+ Non-con amines       0.000    N Protonation        0.000 
+ Non-con amides       0.000    Non-con amides       0.000 
+ WPSA                 0.000    WPSA                 0.000 
+ Constant            -0.572    Constant            -3.153 
+ Total               -2.191    Total               -2.000
+
+
+                log BB                    log PMDCK
+ Hydrophilic SASA    -1.408    Hydrophilic SASA    -1.795 
+ WPSA                 0.000    WPSA                 0.000 
+ Rotor Bonds         -0.121                         0.000 
+ N Protonation        0.000    Non-con amines       0.000 
+ FOSA                 0.000    COOH/SO3H acids      0.000 
+ Constant             0.564    Constant             3.771
+ Total               -0.965    Total                1.976
+

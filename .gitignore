@@ -68,3 +68,5 @@ qikprop
 QikProp/
 staging
 sandbox
+
+test.py
