@@ -14,7 +14,6 @@ from . import _version
 __version__ = _version.get_versions()['version']
 
 from .data_models import QikPropOptions, StatusCodes
-from .qplib import qikprop_as_a_service, QikpropAsAService
+from .qplib import qikprop_as_a_service, QikpropAsAService, qikprop_reasonable, evaluate_against_qikprop_criteria
 from .qpcli import qpcli
-
 
