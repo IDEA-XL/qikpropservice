@@ -235,9 +235,10 @@ class QikpropAsAService:
         # Parse tarball to locate QP.CSV (primary); fall back to QP.out when missing
         with tarfile.open(fileobj=buf, mode="r:gz") as tf:
             member = None
+            names = {m.name for m in tf.getmembers()}
             for name in ["QP.CSV", "QP.csv", "qp.csv"]:
-                member = tf.members[0] if name == "__first__" and tf.members else tf.getmember(name) if name in [m.name for m in tf.getmembers()] else None
-                if member is not None:
+                if name in names:
+                    member = tf.getmember(name)
                     break
             if member is None:
                 # Fallback: try to parse QP.out as coarse text
@@ -607,4 +608,3 @@ def qikprop_reasonable(input_molecule: Union[str, Path], *,
                 tmp_path.unlink()
             except Exception:
                 pass
-
