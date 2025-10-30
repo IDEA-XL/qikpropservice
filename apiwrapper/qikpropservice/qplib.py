@@ -475,6 +475,12 @@ def _normalize_key(k: str) -> str:
 # Criteria transcribed from qikprop_ref.png (Table 4). Ranges are inclusive.
 QIKPROP_CRITERIA: Dict[str, Tuple[str, Union[float, int], Optional[Union[float, int]]]] = {
     _normalize_key("#stars"): ("range", 0, 5),
+    _normalize_key("#amine"): ("range", 0, 1),
+    _normalize_key("#amidine"): ("range", 0, 0),
+    _normalize_key("#acid"): ("range", 0, 1),
+    _normalize_key("#amide"): ("range", 0, 1),
+    _normalize_key("#rotor"): ("range", 0, 15),
+    _normalize_key("#rtvFG"): ("range", 0, 2),
     _normalize_key("mol_MW"): ("range", 130.0, 725.0),
     _normalize_key("Dipole"): ("range", 1.0, 12.5),
     _normalize_key("SASA"): ("range", 300.0, 1000.0),
@@ -485,21 +491,42 @@ QIKPROP_CRITERIA: Dict[str, Tuple[str, Union[float, int], Optional[Union[float, 
     _normalize_key("Volume"): ("range", 500.0, 2000.0),
     _normalize_key("donorHB"): ("range", 0.0, 6.0),
     _normalize_key("accptHB"): ("range", 2.0, 20.0),
+    _normalize_key("Dip^2/V"): ("range", 0.0, 0.13),
+    _normalize_key("ACxDN^.5/SA"): ("range", 0.0, 0.05),
+    _normalize_key("glob"): ("range", 0.75, 0.95),
     _normalize_key("QPpolrz"): ("range", 13.0, 70.0),
-    _normalize_key("QPlogPo/w"): ("range", 2.0, 6.5),
+    _normalize_key("QPlogPC16"): ("range", 4.0, 18.0),
+    _normalize_key("QPlogPoct"): ("range", 8.0, 35.0),
+    _normalize_key("QPlogPw"): ("range", 4.0, 45.0),
+    _normalize_key("QPlogPo/w"): ("range", -2.0, 6.5),
+    _normalize_key("QPlogS"): ("range", -6.5, 0.5),
     _normalize_key("CIQPlogS"): ("range", -6.5, 0.5),
+    _normalize_key("QPPCaco"): ("min", 25.0, None),  # <25 poor, >500 great
     _normalize_key("QPlogBB"): ("range", -3.0, 1.2),
+    _normalize_key("QPPMDCK"): ("min", 25.0, None),  # <25 poor, >500 great
+    _normalize_key("QPlogKp"): ("range", -8.0, -1.0),
+    _normalize_key("IP(eV)"): ("range", 7.9, 10.5),
+    _normalize_key("EA(eV)"): ("range", -0.9, 1.7),
     _normalize_key("#metab"): ("range", 1, 8),
     _normalize_key("QPlogKhsa"): ("range", -1.5, 1.5),
+    _normalize_key("HumanOralAbsorption"): ("range", 1, 3),
+    _normalize_key("PercentHumanOralAbsorption"): ("min", 25.0, None),
+    _normalize_key("SAFluorine"): ("range", 0.0, 100.0),
+    _normalize_key("SAamideO"): ("range", 0.0, 35.0),
     _normalize_key("PSA"): ("range", 7.0, 200.0),
     _normalize_key("#NandO"): ("range", 2, 15),
     _normalize_key("RuleOfFive"): ("max", 4, None),
     _normalize_key("RuleOfThree"): ("max", 3, None),
-    _normalize_key("PercentHumanOralAbsorption"): ("min", 25.0, None),
-    _normalize_key("QPPCaco"): ("min", 25.0, None),  # <25 poor, >500 great
-    _normalize_key("QPPMDCK"): ("min", 25.0, None),  # <25 poor, >500 great
-    _normalize_key("SAFluorine"): ("range", 0.0, 100.0),
-    _normalize_key("SAmideO"): ("range", 0.0, 35.0),
+}
+
+# Key aliases to align QP.CSV column names with the reference table.
+QIKPROP_KEY_ALIASES = {
+    _normalize_key("MW"): _normalize_key("mol_MW"),
+    _normalize_key("#rctvFG"): _normalize_key("#rtvFG"),
+    _normalize_key("CIlogS"): _normalize_key("CIQPlogS"),
+    _normalize_key("#metabol"): _normalize_key("#metab"),
+    _normalize_key("HumanAbs"): _normalize_key("HumanOralAbsorption"),
+    _normalize_key("QP%HumanAbs"): _normalize_key("PercentHumanOralAbsorption"),
 }
 
 
@@ -510,7 +537,15 @@ def evaluate_against_qikprop_criteria(values: Dict[str, Union[str, float, int]])
     properties are ignored (do not cause failure).
     """
     violations: List[str] = []
-    normalized_map = {_normalize_key(k): (k, v) for k, v in values.items()}
+    normalized_map = {}
+    for k, v in values.items():
+        norm = _normalize_key(k)
+        # Preserve the first occurrence of a key after normalization
+        normalized_map.setdefault(norm, (k, v))
+
+    for alias, canonical in QIKPROP_KEY_ALIASES.items():
+        if alias in normalized_map and canonical not in normalized_map:
+            normalized_map[canonical] = normalized_map[alias]
 
     for key_norm, rule in QIKPROP_CRITERIA.items():
         rule_type, a, b = rule
