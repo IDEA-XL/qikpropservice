@@ -5,9 +5,13 @@ Provides all the functions which can be called from the CLI or as a library
 """
 
 from contextlib import contextmanager
+from io import BytesIO
 from pathlib import Path
 from time import sleep
-from typing import List, Optional, Union
+from typing import Dict, List, Optional, Tuple, Union
+
+import csv
+import tarfile
 
 from tqdm import tqdm
 import requests
@@ -188,6 +192,75 @@ class QikpropAsAService:
                              f"Code {r.status_code}: {r.json()['message']}")
         return False, code, r.json()
 
+    def get_result_parsed(self,
+                          *,
+                          task_id: str = None,
+                          filepath: Union[Path, str] = None,
+                          use_progress_bar: bool = False,
+                          blocksize: Optional[int] = None
+                          ) -> Tuple[bool, int, Dict[str, Union[str, float, int]]]:
+        """Fetch result tarball but parse in‑memory and return QikProp CSV as a dict.
+
+        This avoids writing the tar.gz to disk. On success (HTTP 200), returns a
+        tuple (True, code, results_dict). For non-ready states, returns
+        (False, code, json_payload) matching the API.
+        """
+        blocksize = blocksize if blocksize is not None else self.blocksize
+        task_id = self._check_class_id(task_id=task_id, filepath=filepath)
+        uri = self.server + self.task_endpoint
+        r = requests.get(uri, params={"id": task_id}, stream=True)
+        code = r.status_code
+        if code != StatusCodes.ready:
+            # Mirror get_result() behavior for non-ready states
+            if code >= 500:
+                raise ValueError(
+                    f"Something went wrong on the request, but the server detected something unexpected "
+                    f"happened in a way it can provide feedback that can be given to the developers. "
+                    f"See below for details.\n\n"
+                    f"Code {r.status_code}: {r.json()['message']}"
+                )
+            return False, code, r.json()
+
+        # Stream the body, accumulate into bytes buffer, then parse as tar.gz
+        total_size_in_bytes = int(r.headers.get('content-length', 0))
+        with _handle_progress_bar(total_size_in_bytes, enable=use_progress_bar) as progress_bar:
+            buf = BytesIO()
+            for chunk in r.iter_content(blocksize):
+                if not chunk:
+                    continue
+                progress_bar.update(len(chunk))
+                buf.write(chunk)
+        buf.seek(0)
+
+        # Parse tarball to locate QP.CSV (primary); fall back to QP.out when missing
+        with tarfile.open(fileobj=buf, mode="r:gz") as tf:
+            member = None
+            for name in ["QP.CSV", "QP.csv", "qp.csv"]:
+                member = tf.members[0] if name == "__first__" and tf.members else tf.getmember(name) if name in [m.name for m in tf.getmembers()] else None
+                if member is not None:
+                    break
+            if member is None:
+                # Fallback: try to parse QP.out as coarse text
+                text_member = None
+                for alt in ["QP.out", "qp.out"]:
+                    try:
+                        text_member = tf.getmember(alt)
+                        break
+                    except KeyError:
+                        continue
+                if text_member is None:
+                    # Nothing to parse
+                    return True, code, {}
+                with tf.extractfile(text_member) as f:
+                    text = f.read().decode(errors="replace")
+                parsed = _parse_qp_out_text(text)
+                return True, code, parsed
+            # Parse the CSV member
+            with tf.extractfile(member) as f:
+                csv_text = f.read().decode(errors="replace")
+        parsed = _parse_qp_csv(csv_text)
+        return True, code, parsed
+
     def post_task(self,
                   filepath: Union[Path, str],
                   *,
@@ -240,7 +313,7 @@ class QikpropAsAService:
 
 
 def qikprop_as_a_service(filepaths: Union[str, Path, List[Union[str, Path]]],
-                         *,  # kwonly args here
+                         *,  # kwonly args here – keep inputs stable
                          output_tar_names=None,
                          fast: bool = False,
                          similar: int = 20,
@@ -269,7 +342,7 @@ def qikprop_as_a_service(filepaths: Union[str, Path, List[Union[str, Path]]],
         Check if all input files exist or not, if not, an error will be raised
     """
     input_files = []
-    output_files = []
+    output_files = []  # kept for API parity; unused when parsing in memory
     problem_paths = []
     # Process single input
     if isinstance(filepaths, str) or isinstance(filepaths, Path):
@@ -296,15 +369,14 @@ def qikprop_as_a_service(filepaths: Union[str, Path, List[Union[str, Path]]],
     options = QikPropOptions(fast=fast, similar=similar)
     qps = QikpropAsAService(server=server_uri)
     task_ids = []
-    task_output_map = {}
+    task_file_map = {}
     errors = []
     # Upload all tasks
     for filepath, output_path in zip(input_files, output_files):
-        success, code, data = qps.post_task(filepath,
-                                            options=options)
+        success, code, data = qps.post_task(filepath, options=options)
         if success:
             task_ids.append(data["id"])
-            task_output_map[data["id"]] = output_path
+            task_file_map[data["id"]] = filepath
         else:
             errors.append((filepath, data))
     task_ids = set(task_ids)
@@ -316,20 +388,20 @@ def qikprop_as_a_service(filepaths: Union[str, Path, List[Union[str, Path]]],
     while True:
         tasks_to_remove = []
         check_codes = []
-        for task_id in task_ids:
+        results: Dict[Path, Dict[str, Union[str, float, int]]] = {}
+        for task_id in list(task_ids):
             _, check_code, task_status = qps.get_status(task_id=task_id)
             check_codes.append(check_code)
-            # get file
+            # when ready or error, fetch content (in‑memory), parse, and collect
             if check_code in [StatusCodes.ready, StatusCodes.error]:
-                output = task_output_map[task_id]
-                downloaded, get_code, data = qps.get_result(task_id=task_id,
-                                                            output_file=output,
-                                                            use_progress_bar=False
-                                                            )
+                filepath = task_file_map[task_id]
+                ok, get_code, data = qps.get_result_parsed(task_id=task_id, use_progress_bar=False)
                 progress.update(1)
-                if not downloaded:
-                    with open(output.with_suffix(output.suffix + ".err"), "w") as errfile:
-                        errfile.write(str(data))
+                # in success case 'data' is parsed dict; in non-ready/error cases it's JSON
+                if ok:
+                    results[Path(filepath)] = data
+                else:
+                    errors.append((filepath, data))
                 tasks_to_remove.append(task_id)
         for task_id in tasks_to_remove:
             task_ids.remove(task_id)
@@ -340,5 +412,200 @@ def qikprop_as_a_service(filepaths: Union[str, Path, List[Union[str, Path]]],
             break
         sleep(5)
 
+    # Return all parsed results mapped to input filepaths and any errors encountered
+    return {"results": results, "errors": errors}
+
+
+# --- Parsing utilities ---
+def _parse_qp_csv(csv_text: str) -> Dict[str, Union[str, float, int]]:
+    """Parse QP.CSV into a flat dict of property -> value.
+
+    The CSV is expected to contain a header row and a single data row for the
+    submitted molecule. Values are cast to float/int when possible.
+    """
+    reader = csv.reader(csv_text.splitlines())
+    rows = list(reader)
+    if not rows:
+        return {}
+    header = rows[0]
+    data = rows[1] if len(rows) > 1 else []
+    parsed: Dict[str, Union[str, float, int]] = {}
+    for key, val in zip(header, data):
+        key = key.strip()
+        v = _coerce_number(val)
+        parsed[key] = v
+    return parsed
+
+
+def _parse_qp_out_text(text: str) -> Dict[str, Union[str, float, int]]:
+    """Very coarse parser for QP.out as fallback if CSV is missing."""
+    parsed: Dict[str, Union[str, float, int]] = {}
+    for line in text.splitlines():
+        if not line.strip() or (":" not in line and "=" not in line):
+            continue
+        sep = ":" if ":" in line else "="
+        k, v = line.split(sep, 1)
+        parsed[k.strip()] = _coerce_number(v.strip())
+    return parsed
+
+
+def _coerce_number(val: str) -> Union[str, float, int]:
+    try:
+        if val.strip() == "":
+            return ""
+        # int first
+        iv = int(val)
+        return iv
+    except Exception:
+        try:
+            fv = float(val)
+            return fv
+        except Exception:
+            return val
+
+
+# --- Screening logic ---
+def _normalize_key(k: str) -> str:
+    # Lowercase alnum only; unify a few common variants
+    base = "".join(c for c in k.lower() if c.isalnum())
+    return base
+
+
+# Criteria transcribed from qikprop_ref.png (Table 4). Ranges are inclusive.
+QIKPROP_CRITERIA: Dict[str, Tuple[str, Union[float, int], Optional[Union[float, int]]]] = {
+    _normalize_key("#stars"): ("range", 0, 5),
+    _normalize_key("mol_MW"): ("range", 130.0, 725.0),
+    _normalize_key("Dipole"): ("range", 1.0, 12.5),
+    _normalize_key("SASA"): ("range", 300.0, 1000.0),
+    _normalize_key("FOSA"): ("range", 0.0, 750.0),
+    _normalize_key("FISA"): ("range", 7.0, 330.0),
+    _normalize_key("PISA"): ("range", 0.0, 450.0),
+    _normalize_key("WPSA"): ("range", 0.0, 175.0),
+    _normalize_key("Volume"): ("range", 500.0, 2000.0),
+    _normalize_key("donorHB"): ("range", 0.0, 6.0),
+    _normalize_key("accptHB"): ("range", 2.0, 20.0),
+    _normalize_key("QPpolrz"): ("range", 13.0, 70.0),
+    _normalize_key("QPlogPo/w"): ("range", 2.0, 6.5),
+    _normalize_key("CIQPlogS"): ("range", -6.5, 0.5),
+    _normalize_key("QPlogBB"): ("range", -3.0, 1.2),
+    _normalize_key("#metab"): ("range", 1, 8),
+    _normalize_key("QPlogKhsa"): ("range", -1.5, 1.5),
+    _normalize_key("PSA"): ("range", 7.0, 200.0),
+    _normalize_key("#NandO"): ("range", 2, 15),
+    _normalize_key("RuleOfFive"): ("max", 4, None),
+    _normalize_key("RuleOfThree"): ("max", 3, None),
+    _normalize_key("PercentHumanOralAbsorption"): ("min", 25.0, None),
+    _normalize_key("QPPCaco"): ("min", 25.0, None),  # <25 poor, >500 great
+    _normalize_key("QPPMDCK"): ("min", 25.0, None),  # <25 poor, >500 great
+    _normalize_key("SAFluorine"): ("range", 0.0, 100.0),
+    _normalize_key("SAmideO"): ("range", 0.0, 35.0),
+}
+
+
+def evaluate_against_qikprop_criteria(values: Dict[str, Union[str, float, int]]):
+    """Compare parsed QikProp outputs against Table 4 criteria.
+
+    Returns a tuple: (passed: bool, violations: List[str]). Unknown/missing
+    properties are ignored (do not cause failure).
+    """
+    violations: List[str] = []
+    normalized_map = {_normalize_key(k): (k, v) for k, v in values.items()}
+
+    for key_norm, rule in QIKPROP_CRITERIA.items():
+        rule_type, a, b = rule
+        # value lookup by normalized key; if absent, skip
+        if key_norm not in normalized_map:
+            continue
+        orig_key, raw_val = normalized_map[key_norm]
+        if isinstance(raw_val, (int, float)):
+            val = float(raw_val)
+        else:
+            # Non-numeric; can't validate
+            continue
+
+        if rule_type == "range":
+            lo, hi = float(a), float(b)  # type: ignore[arg-type]
+            if not (lo <= val <= hi):
+                violations.append(f"{orig_key}={val} not in [{lo}, {hi}]")
+        elif rule_type == "min":
+            lo = float(a)
+            if val < lo:
+                violations.append(f"{orig_key}={val} < {lo}")
+        elif rule_type == "max":
+            hi = float(a)
+            if val > hi:
+                violations.append(f"{orig_key}={val} > {hi}")
+
+    return len(violations) == 0, violations
+
+
+def qikprop_reasonable(input_molecule: Union[str, Path], *,
+                       fast: bool = False,
+                       similar: int = 20,
+                       server_uri: str = "https://qikprop.molssi.org/api/v1",
+                       non_exist_ok: bool = False) -> bool:
+    """Run QikProp for a single molecule and return True if all criteria pass.
+
+    input_molecule can be a path to an existing molecular file (e.g. .mol/.sdf).
+    If a string is provided and no file exists at that path, the string is
+    interpreted as a SMILES and converted to a temporary MOL file when RDKit is
+    available. No result tarball is written to disk; parsing happens in memory.
+    """
+    # Resolve input: file path → Path; SMILES → temporary file (if possible)
+    tmp_path: Optional[Path] = None
+    if isinstance(input_molecule, Path) or (isinstance(input_molecule, str) and Path(input_molecule).exists()):
+        filepath = Path(input_molecule)
+    else:
+        # Attempt SMILES → MOL with RDKit if present
+        try:
+            from rdkit import Chem  # type: ignore
+        except Exception:
+            raise ValueError("SMILES provided but RDKit is not available to convert to MOL. "
+                             "Please pass a path to a .mol/.sdf file or install RDKit.")
+        mol = Chem.MolFromSmiles(str(input_molecule))
+        if mol is None:
+            raise ValueError("Could not parse SMILES string")
+        molblock = Chem.MolToMolBlock(mol)
+        from tempfile import NamedTemporaryFile
+        ntf = NamedTemporaryFile(delete=False, suffix=".mol")
+        ntf.write(molblock.encode())
+        ntf.flush()
+        ntf.close()
+        tmp_path = Path(ntf.name)
+        filepath = tmp_path
+
+    try:
+        # Submit and poll
+        options = QikPropOptions(fast=fast, similar=similar)
+        qps = QikpropAsAService(server=server_uri)
+        success, code, data = qps.post_task(filepath, options=options)
+        if not success:
+            raise RuntimeError(f"POST failed: {data}")
+
+        task_id = data["id"]
+        # Simple poll loop (short, same as above)
+        maximum_waits = 100
+        for _ in range(maximum_waits):
+            _, check_code, _ = qps.get_status(task_id=task_id)
+            if check_code == StatusCodes.ready:
+                ok, _, parsed = qps.get_result_parsed(task_id=task_id)
+                if not ok:
+                    raise RuntimeError("Result fetch failed")
+                passed, _violations = evaluate_against_qikprop_criteria(parsed)
+                return passed
+            elif check_code == StatusCodes.error:
+                # Fetch and drop, but report failure
+                ok, _, _ = qps.get_result_parsed(task_id=task_id)
+                return False
+            sleep(5)
+        # Timed out
+        raise TimeoutError("QikProp task did not complete in allotted time")
+    finally:
+        # Cleanup temporary file if created
+        if tmp_path and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except Exception:
+                pass
 
 
