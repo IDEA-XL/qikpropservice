@@ -385,10 +385,10 @@ def qikprop_as_a_service(filepaths: Union[str, Path, List[Union[str, Path]]],
     maximum_waits = 100
     waits = tqdm(total=maximum_waits, position=1, unit="waits")
     counter = 0
+    results: Dict[Path, Dict[str, Union[str, float, int]]] = {}
     while True:
         tasks_to_remove = []
         check_codes = []
-        results: Dict[Path, Dict[str, Union[str, float, int]]] = {}
         for task_id in list(task_ids):
             _, check_code, task_status = qps.get_status(task_id=task_id)
             check_codes.append(check_code)
@@ -607,5 +607,4 @@ def qikprop_reasonable(input_molecule: Union[str, Path], *,
                 tmp_path.unlink()
             except Exception:
                 pass
-
 
